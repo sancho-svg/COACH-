@@ -1,4 +1,4 @@
-lconst STORAGE_KEY = "braquet-v1";
+const STORAGE_KEY = "braquet-v1";
 
 const DEFAULT_DATA = {
   objectif: {
@@ -11,7 +11,7 @@ const DEFAULT_DATA = {
   checkins: [],
   seances: [
     { id: 1, titre: "Endurance fondamentale (Z2)", duree: "2h00", statut: "prévu" },
-    { id: 2, titre: "Travail au seuil en côte (Sweet Spot / Seuil)", duree: "1h30", statut: "prévu" },
+    { id: 2, titre: "Travail au seuil en côte", duree: "1h30", statut: "prévu" },
     { id: 3, titre: "Vélocité & souplesse sur le plat", duree: "1h15", statut: "prévu" }
   ],
   sorties: [],
@@ -20,31 +20,31 @@ const DEFAULT_DATA = {
       zone: "Plat roulant (0 à 2 %)",
       rpm: "88 - 96 rpm",
       braquet: "50/17 à 50/15",
-      consigne: "Pédalage fluide et rond, relâcher épaules et poignets, éviter de tirer sur le guidon."
+      consigne: "Pédalage fluide et rond, épaules et poignets relâchés."
     },
     {
       zone: "Faux-plat montant & vallonné (2 à 5 %)",
       rpm: "82 - 90 rpm",
       braquet: "50/19 à 34/17",
-      consigne: "Anticiper la montée d'un ou deux pignons avant la pente, garder une cadence régulière."
+      consigne: "Anticiper la montée d'un ou deux pignons avant le changement de pente."
     },
     {
       zone: "Col régulier / début Ventoux (5 à 7,5 %)",
       rpm: "74 - 82 rpm",
       braquet: "34/21 à 34/17",
-      consigne: "Respiration calée, bassin stable sur la selle, relances courtes en danseuse si besoin."
+      consigne: "Bassin stable sur la selle, respiration régulière, relances courtes en danseuse si utile."
     },
     {
       zone: "Fort pourcentage / final Ventoux (7,5 à 10 %+)",
       rpm: "66 - 74 rpm",
       braquet: "34/24 à 34/28",
-      consigne: "Ne pas s'épuiser sous 65 rpm ; économiser les jambes et gérer l'allure sur la durée."
+      consigne: "Éviter de descendre durablement sous 65 rpm ; gérer l'effort sur la durée."
     },
     {
       zone: "Récupération active / fin de sortie",
       rpm: "85 - 92 rpm",
       braquet: "34/19 à 34/17",
-      consigne: "Mouliner léger sur les 10-15 dernières minutes pour favoriser l'élimination de la fatigue."
+      consigne: "Mouliner léger sur les 10 à 15 dernières minutes pour favoriser la récupération."
     }
   ]
 };
@@ -108,7 +108,6 @@ function analyserFichierFit(arrayBuffer, fileName) {
     const altitudes = [];
 
     for (let i = 14; i < bytes.length - 4; i++) {
-      // Détection heuristique de valeurs réalistes dans les trames numériques FIT
       const u16 = view.getUint16(i, true);
       const speedCandidate = u16 / 1000;
       if (speedCandidate >= 1.5 && speedCandidate <= 22) {
@@ -131,7 +130,7 @@ function analyserFichierFit(arrayBuffer, fileName) {
     if (speedsMps.length > 0) {
       const avgSpeed = speedsMps.reduce((a, b) => a + b, 0) / speedsMps.length;
       vitesseMoyKmh = Number((avgSpeed * 3.6).toFixed(1));
-      dureeMin = Math.max(10, Math.round((bytes.length / 45)));
+      dureeMin = Math.max(10, Math.round(bytes.length / 45));
       distanceKm = Number(((vitesseMoyKmh * dureeMin) / 60).toFixed(1));
     }
     if (cadences.length > 10) {
@@ -172,35 +171,35 @@ function genererSuggestionsEntrainement() {
   if (!lastCheckin) {
     suggestions.push({
       titre: "Faire un check-in matinal (1 à 5)",
-      detail: "Renseignez sommeil, énergie, fatigue, motivation et douleur pour calibrer la charge du jour."
+      detail: "Renseignez sommeil, énergie, fatigue, motivation et douleur pour orienter la séance du jour."
     });
   } else if (lastCheckin.douleur >= 3 || lastCheckin.fatigue >= 4 || lastCheckin.sommeil <= 2) {
     suggestions.push({
-      titre: "Séance récupération active (45-60 min, 85-92 rpm)",
-      detail: "Fatigue ou sommeil contraints détectés : privilégiez la vélocité légère sans intensité élevée."
+      titre: "Récupération active (45 à 60 min · 85-92 rpm)",
+      detail: "Fatigue, sommeil ou douleur signalés : privilégiez une allure souple et légère sans forcer."
     });
   } else if (lastCheckin.energie >= 4 && lastCheckin.fatigue <= 2) {
     suggestions.push({
-      titre: "Blocs montée / seuil orientation Ventoux (1h30-2h00)",
-      detail: "Bons indicateurs du jour : travaillez 3 x 10 min à allure soutenue entre 72 et 80 rpm."
+      titre: "Travail montée / seuil (1h30 à 2h00 · 72-80 rpm)",
+      detail: "Bon niveau d'énergie : enchaînez des blocs réguliers en montée pour préparer le Ventoux."
     });
   } else {
     suggestions.push({
-      titre: "Endurance fondamentale (1h30-2h15)",
-      detail: "Maintenez une allure conversationnelle et une cadence régulière pour construire le foncier."
+      titre: "Endurance fondamentale (1h30 à 2h15)",
+      detail: "Maintenez une intensité maîtrisée et une cadence régulière pour consolider votre base."
     });
   }
 
   if (lastSortie) {
-    const ecartCible = (lastSortie.vitesseMoyKmh - state.objectif.cibleKmh).toFixed(1);
+    const ecart = (lastSortie.vitesseMoyKmh - state.objectif.cibleKmh).toFixed(1);
     suggestions.push({
-      titre: `Analyse dernière sortie : ${lastSortie.nom}`,
-      detail: `${lastSortie.distanceKm} km, ${lastSortie.denivelePlusM} m D+, moy. ${lastSortie.vitesseMoyKmh} km/h (écart cible 20 km/h : ${ecartCible >= 0 ? "+" : ""}${ecartCible} km/h), cadence moy. ${lastSortie.cadenceMoy} rpm.`
+      titre: `Dernière sortie analysée : ${lastSortie.nom}`,
+      detail: `${lastSortie.distanceKm} km · ${lastSortie.denivelePlusM} m D+ · ${lastSortie.vitesseMoyKmh} km/h (écart cible ${state.objectif.cibleKmh} km/h : ${ecart >= 0 ? "+" : ""}${ecart} km/h) · cadence moy. ${lastSortie.cadenceMoy} rpm.`
     });
   } else {
     suggestions.push({
-      titre: "Importer une sortie COROS (.fit)",
-      detail: "Importez un fichier FIT pour suivre votre D+, votre vitesse moyenne et votre cadence."
+      titre: "Importer une sortie (.fit / .zip / .gz)",
+      detail: "Ajoutez votre dernière sortie pour suivre la distance, le D+, la vitesse moyenne et la cadence."
     });
   }
 
@@ -332,7 +331,7 @@ function renderView() {
     view.innerHTML = `
       <div class="card">
         <h3>Import activité (.fit / .zip / .gz)</h3>
-        <p>Sélectionnez un fichier depuis <em>Téléchargements</em> (ou déposez-le ci-dessous) pour lancer l'analyse de sortie.</p>
+        <p>Sélectionnez ou glissez un fichier de sortie pour lancer l'analyse.</p>
         <label for="fit-input">Sélectionner un ou plusieurs fichiers :</label>
         <input type="file" id="fit-input" accept="*/*" multiple>
         <div id="drop-zone" style="margin-top:10px;padding:12px;border:1px dashed currentColor;border-radius:8px;text-align:center;">
@@ -400,7 +399,7 @@ function renderView() {
     view.innerHTML = `
       <div class="card">
         <h3>Atelier — Fiche détaillée de fréquence de pédalage</h3>
-        <p>Repères de cadence (RPM) et de braquets à respecter selon le profil de route pour préparer <strong>${state.objectif.nom}</strong>.</p>
+        <p>Repères de cadence (RPM) et de braquets à respecter pour <strong>${state.objectif.nom}</strong>.</p>
         <ul>
           ${state.cadenceGrille.map((g) => `
             <li style="margin-bottom:10px;">
@@ -465,4 +464,3 @@ if (installBtn) {
 }
 
 render();
-
