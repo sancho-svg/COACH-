@@ -151,16 +151,26 @@ function renderView() {
     view.innerHTML = `
       <div class="card">
         <h3>Import activité (.fit / .zip / .gz)</h3>
-        <input type="file" id="fit-input" accept=".fit,.zip,.gz">
+        <input type="file" id="fit-input" accept="*/*" multiple>
         <p id="fit-status"></p>
+        <ul>
+          ${state.sorties.slice(-5).reverse().map((s) => `<li>${s.nom} — <em>${s.date}</em></li>`).join("")}
+        </ul>
       </div>
     `;
     document.getElementById("fit-input").addEventListener("change", (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      state.sorties.push({ nom: file.name, date: new Date().toLocaleDateString("fr-FR") });
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      const dateStr = new Date().toLocaleDateString("fr-FR");
+      files.forEach((file) => {
+        state.sorties.push({ nom: file.name, taille: file.size, date: dateStr });
+      });
       saveState();
-      document.getElementById("fit-status").textContent = `Fichier enregistré : ${file.name}`;
+      renderView();
+      const statusEl = document.getElementById("fit-status");
+      if (statusEl) {
+        statusEl.textContent = `${files.length} fichier(s) enregistré(s) : ${files.map((f) => f.name).join(", ")}`;
+      }
     });
   } else if (activeTab === "atelier") {
     view.innerHTML = `
@@ -174,7 +184,7 @@ function renderView() {
       <div class="card">
         <h3>Sauvegarde JSON (${STORAGE_KEY})</h3>
         <button type="button" id="export-json">Exporter JSON</button>
-        <input type="file" id="import-json" accept=".json">
+        <input type="file" id="import-json" accept="*/*">
       </div>
     `;
     document.getElementById("export-json").addEventListener("click", () => {
