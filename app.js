@@ -61,6 +61,22 @@ function renderTabs() {
   });
 }
 
+function ajouterFichiersSorties(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return [];
+  const dateStr = new Date().toLocaleDateString("fr-FR");
+  files.forEach((file) => {
+    state.sorties.push({
+      nom: file.name,
+      taille: file.size,
+      source: "fichier",
+      date: dateStr
+    });
+  });
+  saveState();
+  return files;
+}
+
 function renderView() {
   const view = document.getElementById("view");
   if (!view) return;
@@ -151,26 +167,79 @@ function renderView() {
     view.innerHTML = `
       <div class="card">
         <h3>Import activité (.fit / .zip / .gz)</h3>
+        <p>Si Google Drive bloque la sélection directe dans Android, téléchargez le fichier depuis Drive vers <em>Téléchargements</em> ou collez ci-dessous le lien / nom de votre fichier Drive.</p>
+        <label for="fit-input">Sélectionner un ou plusieurs fichiers :</label>
         <input type="file" id="fit-input" accept="*/*" multiple>
+        <div id="drop-zone" style="margin-top:10px;padding:12px;border:1px dashed currentColor;border-radius:8px;text-align:center;">
+          Glissez un fichier ici ou utilisez le sélecteur ci-dessus
+        </div>
         <p id="fit-status"></p>
+      </div>
+      <form id="drive-link-form" class="card">
+        <h4>Associer un fichier Google Drive par nom ou lien</h4>
+        <input type="text" name="driveNom" placeholder="Ex. 2026-11-28_Ventoux.fit ou lien Drive" required>
+        <button type="submit">Enregistrer la sortie Drive</button>
+      </form>
+      <div class="card">
+        <h4>Sorties enregistrées (${state.sorties.length})</h4>
         <ul>
-          ${state.sorties.slice(-5).reverse().map((s) => `<li>${s.nom} — <em>${s.date}</em></li>`).join("")}
+          ${state.sorties.slice(-8).reverse().map((s) => `
+            <li>
+              <strong>${s.nom}</strong>
+              ${s.url ? ` — <a href="${s.url}" target="_blank" rel="noopener noreferrer">Ouvrir Drive</a>` : ""}
+              — <em>${s.date}</em>
+            </li>
+          `).join("") || "<li>Aucune sortie enregistrée</li>"}
         </ul>
       </div>
     `;
-    document.getElementById("fit-input").addEventListener("change", (e) => {
-      const files = Array.from(e.target.files || []);
-      if (!files.length) return;
-      const dateStr = new Date().toLocaleDateString("fr-FR");
-      files.forEach((file) => {
-        state.sorties.push({ nom: file.name, taille: file.size, date: dateStr });
+
+    const fitInput = document.getElementById("fit-input");
+    const dropZone = document.getElementById("drop-zone");
+    const statusEl = document.getElementById("fit-status");
+
+    fitInput.addEventListener("change", (e) => {
+      const added = ajouterFichiersSorties(e.target.files);
+      if (!added.length) return;
+      renderView();
+      const nextStatus = document.getElementById("fit-status");
+      if (nextStatus) {
+        nextStatus.textContent = `${added.length} fichier(s) ajouté(s) : ${added.map((f) => f.name).join(", ")}`;
+      }
+    });
+
+    dropZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+    });
+
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      const added = ajouterFichiersSorties(e.dataTransfer?.files);
+      if (!added.length) {
+        if (statusEl) statusEl.textContent = "Aucun fichier détecté au dépôt.";
+        return;
+      }
+      renderView();
+      const nextStatus = document.getElementById("fit-status");
+      if (nextStatus) {
+        nextStatus.textContent = `${added.length} fichier(s) déposé(s) : ${added.map((f) => f.name).join(", ")}`;
+      }
+    });
+
+    document.getElementById("drive-link-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const rawInput = String(fd.get("driveNom") || "").trim();
+      if (!rawInput) return;
+      const isUrl = /^https?:\/\//i.test(rawInput);
+      state.sorties.push({
+        nom: isUrl ? "Fichier Google Drive" : rawInput,
+        url: isUrl ? rawInput : "",
+        source: "drive",
+        date: new Date().toLocaleDateString("fr-FR")
       });
       saveState();
       renderView();
-      const statusEl = document.getElementById("fit-status");
-      if (statusEl) {
-        statusEl.textContent = `${files.length} fichier(s) enregistré(s) : ${files.map((f) => f.name).join(", ")}`;
-      }
     });
   } else if (activeTab === "atelier") {
     view.innerHTML = `
